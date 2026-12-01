@@ -9,7 +9,6 @@ export const SONGS = [
   { title: 'Stay Another Day', by: 'East 17', file: '../songs/east17-stay-another-day.mid', solo: '0/3' },
   { title: 'Do They Know It’s Christmas?', by: 'Band Aid', file: '../songs/band-aid-do-they-know.mid' },
   { title: 'Passacaglia in C minor', by: 'J. S. Bach', file: '../songs/bwv582.mid', from: 0, to: 42 },
-  { title: 'Fantasia in G minor', by: 'J. S. Bach', file: '../songs/bwv542-a4-1.mid', from: 0, to: 48 },
 ];
 const BITMIDI = 'https://bitmidi.com'; // its API and files allow loading from the browser
 

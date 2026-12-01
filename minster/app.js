@@ -367,7 +367,7 @@ async function story(heroReady, traced) {
   // I. The pipe. Four shots: the whole pipe; in to the mouth; up to the top
   // for its length; back out to the whole pipe.
   INKED();
-  await card('Nothing here is recorded', 'Your browser builds each pipe from its physics and plays it, live.', 3200);
+  await card('No samples', 'Every pipe is built from its physics.', 3200);
   await card('The pipe', 'Air blows in at the bottom and across a slot called the mouth. That sets the air inside the pipe ringing.');
   await sleep(1600);
   const v = await heroReady;

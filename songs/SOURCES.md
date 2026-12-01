@@ -13,9 +13,12 @@ Licence of each typeset edition, as listed on Mutopia on 2026-11-22:
 
 ## Pop songs
 
-From BitMidi (bitmidi.com), user-uploaded sequences. The songs are under copyright.
+User-uploaded sequences, mostly from BitMidi (bitmidi.com). The songs are under copyright.
 
 | File | Song | BitMidi file |
 |---|---|---|
 | east17-stay-another-day.mid | East 17, Stay Another Day | /uploads/42516.mid (EAST17.Stay Another Day K.mid) |
 | band-aid-do-they-know.mid | Band Aid, Do They Know It's Christmas? | /uploads/40339.mid (Do-They-Know-It's-Christmas.mid) |
+| procol-whiter-shade-bitmidi.mid | Procol Harum, A Whiter Shade of Pale | /uploads/3183.mid (A-Whiter-Shade-Of-Pale-1.mid) |
+| cher-believe.mid | Cher, Believe | Source not recorded |
+| mariah-aiwfc.mid | Mariah Carey, All I Want for Christmas Is You | Source not recorded |
