@@ -59,6 +59,11 @@ void Organ::prepare (int maxBlock, int polyphony)
     for (auto& w : wind) w.assign ((size_t) std::max (1, maxBlock), 1.0);
     std::fill (voiceOf.begin(), voiceOf.end(), -1);
     std::fill (have.begin(), have.end(), 0.0f);
+    // The wind wobble starts again too, so a render does not depend on how
+    // much silence came before it.
+    seed = 12345;
+    wob = 0;
+    sagActive.fill (0);
     dirty = true;
 }
 

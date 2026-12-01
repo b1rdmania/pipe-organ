@@ -35,6 +35,10 @@ public:
 
     // True once all three echoes are loaded (they load on a background thread).
     bool echoReady() const;
+    // For offline renders: everything back to its first state, the loaded
+    // echoes kept, so a render does not depend on how long they took to load.
+    // Allocates; not for the audio thread.
+    void startClean();
 
     juce::AudioProcessorValueTreeState state;
     juce::MidiKeyboardState keyboard; // on-screen keys, merged into the MIDI input

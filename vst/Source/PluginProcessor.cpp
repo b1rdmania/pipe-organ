@@ -127,6 +127,24 @@ void VoicerProcessor::prepareToPlay (double sampleRate, int)
     setLatencySamples (0);
 }
 
+void VoicerProcessor::startClean()
+{
+    organ.prepare (chunk);
+    organ.allOff();
+    for (auto& e : echo) e->reset();
+    for (auto& b : partBuf) std::fill (b.begin(), b.end(), 0.0f);
+    lowShelf.reset(); bump.reset();
+    comp.reset();
+    limGain = 1.0f;
+    const float m = echoParam->load();
+    wetGain.setCurrentAndTargetValue (std::sin (m * juce::MathConstants<float>::halfPi));
+    dryGain.setCurrentAndTargetValue (std::cos (m * juce::MathConstants<float>::halfPi));
+    outGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outParam->load()));
+    for (auto& i : interp) i.reset();
+    for (auto& f : fifo) std::fill (f.begin(), f.end(), 0.0f);
+    fifoCount = 0;
+}
+
 bool VoicerProcessor::echoReady() const
 {
     for (int p = 0; p < NumParts; ++p)

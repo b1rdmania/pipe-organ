@@ -24,10 +24,8 @@ int main (int argc, char** argv)
         std::this_thread::sleep_for (std::chrono::milliseconds (5));
     }
     if (! proc.echoReady()) { std::fprintf (stderr, "echo did not load\n"); return 2; }
-    plugin->releaseResources();
-    plugin->prepareToPlay (sr, block); // start clean, echoes kept
-    for (int i = 0; i < 2000 && ! proc.echoReady(); ++i) { plugin->processBlock (buf, none); std::this_thread::sleep_for (std::chrono::milliseconds (5)); }
     for (int i = 0; i < 40; ++i) plugin->processBlock (buf, none); // let the IR crossfade finish
+    proc.startClean(); // the render starts from the same state however long the echoes took
 
     // D minor, held 3 s with the default stops (Diapason 8', Octave 4', Pedal),
     // then 1.5 s with the Mixture and 16' drawn, then released into the echo.
