@@ -401,7 +401,10 @@ async function story(heroReady, traced) {
   }; step(); });
   shape(fin);
   await say('Now it plays its note, in tune.');
-  audio.play(fin.audio, pos);
+  // As voiced, the in-tune note is about 5 dB under the wrong one (and an
+  // octave lower). Match their levels, then 1 dB more, so the payoff lands.
+  const rms = (x) => Math.sqrt(x.reduce((a, y) => a + y * y, 0) / x.length);
+  audio.play(fin.audio, pos, 'great', 1.12 * (rms(first.audio) / rms(fin.audio)));
   await sleep(1700);
   INKED();
   steps.classList.add('gone');
@@ -643,7 +646,7 @@ const LIVE_STOPS = [
   { name: '16′', ranks: ['ymDouble16'], on: false },
   { name: 'Pedal', ranks: ['ymPedSub16', 'ymPedDiap16'], on: true, pedal: true },
 ];
-const live = { on: false, held: new Map(), pedalKey: null, base: 48, sent: 0 };
+const live = { on: false, held: new Map(), pedalKey: null, base: 48, sent: 0, swell: 1, tilt: false, swellInput: null };
 const groupOf = (stop, key, pedal) => ORGAN_SOURCES.indexOf(organSource({ key, pedal }, STOPS[stop].feet).id);
 function sendOn(stop, key, pedal = false) {
   const id = `${stop}:${key}`;
@@ -693,11 +696,42 @@ function buildStops() {
     b.onclick = () => { s.on = !s.on; b.setAttribute('aria-pressed', s.on); if (s.pedal) pedalFollow(); };
     box.append(b);
   }
+  // The Swell box: drag it, or on a phone tilt the phone (flat = shut, upright = open).
+  const sw = document.createElement('label'); sw.className = 'swell'; sw.textContent = 'Swell';
+  const r = document.createElement('input'); r.type = 'range'; r.min = 0; r.max = 1; r.step = 0.01; r.value = live.swell;
+  r.oninput = () => setSwell(+r.value, false);
+  sw.append(r); box.append(sw);
+  live.swellInput = r;
+  if (matchMedia('(pointer: coarse)').matches && 'DeviceMotionEvent' in window) {
+    const b = document.createElement('button'); b.textContent = 'Tilt'; b.setAttribute('aria-pressed', live.tilt);
+    b.onclick = async () => { await tilt(!live.tilt); b.setAttribute('aria-pressed', live.tilt); };
+    box.append(b);
+  }
   for (const [label, d] of [['Lower', -12], ['Higher', 12]]) {
     const b = document.createElement('button'); b.textContent = label;
     b.onclick = () => { for (const k of [...live.held.keys()]) keyUp(k); live.base = Math.max(36, Math.min(60, live.base + d)); buildKeys(); };
     box.append(b);
   }
+}
+function setSwell(u, moveInput = true) {
+  live.swell = u; audio.setSwell(u);
+  if (moveInput && live.swellInput) live.swellInput.value = u;
+}
+// Tilt: the angle between the screen and the ground, from gravity, so it reads
+// the same in portrait and landscape. 15 degrees or less = shut, 60 or more = open.
+function onMotion(e) {
+  const g = e.accelerationIncludingGravity; if (!g || g.z == null) return;
+  const m = Math.hypot(g.x, g.y, g.z); if (!m) return;
+  const deg = (Math.acos(Math.min(1, Math.abs(g.z) / m)) * 180) / Math.PI;
+  const u = Math.min(1, Math.max(0, (deg - 15) / 45));
+  setSwell(live.swell + (u - live.swell) * 0.25);
+}
+async function tilt(on) {
+  if (on && typeof DeviceMotionEvent.requestPermission === 'function') {
+    try { if ((await DeviceMotionEvent.requestPermission()) !== 'granted') return; } catch { return; }
+  }
+  live.tilt = on;
+  if (on) addEventListener('devicemotion', onMotion); else removeEventListener('devicemotion', onMotion);
 }
 // Pointer: each finger plays the key under it, and slides across keys.
 const touches = new Map();
@@ -705,6 +739,42 @@ const keyAt = (x, y) => { const el = document.elementFromPoint(x, y); return el?
 $('#keys').addEventListener('pointerdown', (e) => { e.preventDefault(); $('#keys').setPointerCapture(e.pointerId); const k = keyAt(e.clientX, e.clientY); touches.set(e.pointerId, k); if (k != null) keyDown(k); });
 $('#keys').addEventListener('pointermove', (e) => { if (!touches.has(e.pointerId)) return; const k = keyAt(e.clientX, e.clientY), was = touches.get(e.pointerId); if (k !== was) { if (was != null) keyUp(was); if (k != null) keyDown(k); touches.set(e.pointerId, k); } });
 for (const ev of ['pointerup', 'pointercancel']) $('#keys').addEventListener(ev, (e) => { const k = touches.get(e.pointerId); touches.delete(e.pointerId); if (k != null) keyUp(k); });
+// Touch a pipe in the case and it sounds: that one pipe, whatever the stops.
+// Each finger holds its pipe and can slide to the next one.
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+function pipeAt(x, y) {
+  const w = innerWidth, h = innerHeight;
+  let best = null, bestZ = Infinity;
+  S.root.updateMatrixWorld();
+  for (const p of pipes) {
+    if (!results.has(p.id)) continue;
+    const o = P(p.mx, p.my, p.mz);
+    _a.set(o.x, o.y + p.foot * 0.5, o.z).applyMatrix4(S.root.matrixWorld).project(S.camera);
+    _b.set(o.x, o.y + p.h, o.z).applyMatrix4(S.root.matrixWorld).project(S.camera);
+    if (_a.z > 1 || _b.z > 1) continue;
+    const ax = (_a.x + 1) * w / 2, ay = (1 - _a.y) * h / 2, bx = (_b.x + 1) * w / 2, by = (1 - _b.y) * h / 2;
+    if (y < by || y > ay) continue;
+    const half = Math.max(6, (Math.hypot(ax - bx, ay - by) * p.w) / Math.max(p.h, 1e-3) / 2);
+    const cx = ax + (bx - ax) * ((y - ay) / (by - ay || 1));
+    if (Math.abs(x - cx) > half) continue;
+    if (_a.z < bestZ) { bestZ = _a.z; best = p; }
+  }
+  return best;
+}
+const pipeTouches = new Map();
+const pipeOn = (p) => sendOn(p.stop, p.key, !!p.pedal), pipeOff = (p) => sendOff(p.stop, p.key, !!p.pedal);
+canvas.addEventListener('pointerdown', (e) => {
+  if (!live.on) return;
+  const p = pipeAt(e.clientX, e.clientY); if (!p) return;
+  e.preventDefault(); canvas.setPointerCapture(e.pointerId);
+  pipeTouches.set(e.pointerId, p); pipeOn(p);
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!pipeTouches.has(e.pointerId)) return;
+  const p = pipeAt(e.clientX, e.clientY), was = pipeTouches.get(e.pointerId);
+  if (p && p !== was) { pipeOff(was); pipeOn(p); pipeTouches.set(e.pointerId, p); }
+});
+for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, (e) => { const p = pipeTouches.get(e.pointerId); pipeTouches.delete(e.pointerId); if (p) pipeOff(p); });
 const KEYMAP = 'awsedftgyhujkolp;';
 addEventListener('keydown', (e) => { if (!live.on || e.repeat || e.target.tagName === 'INPUT') return; const i = KEYMAP.indexOf(e.key.toLowerCase()); if (i >= 0) keyDown(live.base + 12 + i); });
 addEventListener('keyup', (e) => { if (!live.on) return; const i = KEYMAP.indexOf(e.key.toLowerCase()); if (i >= 0) keyUp(live.base + 12 + i); });
@@ -731,10 +801,10 @@ function openLive() {
   liveSync = setInterval(() => { if (results.size > live.sent) { const more = Object.fromEntries([...results.values()].slice(live.sent).map((v) => [v.id, v.params])); live.sent = results.size; audio.node.port.postMessage({ more }); } }, 1500);
   $('#ui').classList.add('gone'); $('#live').classList.remove('gone'); $('#livedone').classList.remove('gone');
   church = 0.3; reveal(1); if (bloom) bloom.strength = 0.95;
-  buildStops(); buildKeys(); midiIn();
+  buildStops(); buildKeys(); midiIn(); audio.setSwell(live.swell);
   cut(PLAY_SHOT(), 2);
   liftView();
-  card('Play it yourself', 'Use the keys, your computer keyboard (A to K), or a MIDI keyboard.').then(() => sleep(4000)).then(cardOff);
+  card('Play it yourself', 'Touch the pipes or the keys, or use your computer keyboard (A to K) or a MIDI keyboard.').then(() => sleep(4000)).then(cardOff);
 }
 // While the keyboard is up, move the picture up by half the panel's height,
 // so the organ sits in the clear space above the keys.
@@ -747,6 +817,9 @@ addEventListener('resize', () => { if (live.on) liftView(); });
 function closeLive() {
   liftView(false);
   for (const k of [...live.held.keys()]) keyUp(k);
+  for (const p of pipeTouches.values()) pipeOff(p); pipeTouches.clear();
+  if (live.tilt) tilt(false);
+  audio.setSwell(1); // songs work their own box
   live.on = false; clearInterval(liveSync);
   document.body.classList.remove('live');
   if (live.pedalKey != null) { for (const r of LIVE_STOPS.find((s) => s.pedal).ranks) sendOff(r, live.pedalKey, true); live.pedalKey = null; }

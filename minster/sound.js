@@ -24,7 +24,11 @@ export function renderNotes(notes, tail = 0.8) {
 export function buildAudio(ctx, { pipes, organSource, sources }) {
   const master = new GainNode(ctx, { gain: 9 });
   const limit = new DynamicsCompressorNode(ctx, { threshold: -10, knee: 6, ratio: 12, attack: 0.003, release: 0.25 });
-  master.connect(limit).connect(ctx.destination);
+  // The Swell box, played live: shutters closing darken and quieten the whole
+  // organ, as in the iPhone app (open: no filter, 0 dB; shut: 900 Hz, -15 dB).
+  const swellTone = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: -3.01 });
+  const swellGain = new GainNode(ctx, { gain: 1 });
+  master.connect(swellTone).connect(swellGain).connect(limit).connect(ctx.destination);
   const meter = new AnalyserNode(ctx, { fftSize: 4096 }); limit.connect(meter);
   const mbuf = new Float32Array(4096);
   window.voicerLevel = () => { meter.getFloatTimeDomainData(mbuf); let e = 0; for (const v of mbuf) e += v * v; return 10 * Math.log10(e / mbuf.length + 1e-12); };
@@ -61,6 +65,13 @@ export function buildAudio(ctx, { pipes, organSource, sources }) {
   const fwd = new THREE.Vector3();
   return {
     node, make: 9,
+    // u: 1 = box open, 0 = shut. Smoothed over about 50 ms.
+    setSwell(u) {
+      u = Math.min(1, Math.max(0, u));
+      const t = ctx.currentTime;
+      swellTone.frequency.setTargetAtTime(900 * (20000 / 900) ** u, t, 0.017);
+      swellGain.gain.setTargetAtTime(10 ** ((-15 * (1 - u)) / 20), t, 0.017);
+    },
     setEcho(traced) {
       let e = 0, n = 0;
       for (const t of traced) {

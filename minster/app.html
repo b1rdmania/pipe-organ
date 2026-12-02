@@ -77,6 +77,13 @@
   #stops button { all: unset; cursor: pointer; min-block-size: 44px; padding-inline: 12px; display: inline-flex; align-items: center; border: 1px solid #3e3d3a; color: #a9a7a1; font-size: 14px; background: rgba(0, 0, 0, 0.7); }
   #stops button[aria-pressed="true"] { border-color: var(--neon); color: var(--ink); }
   #stops button:active { color: var(--neon); }
+  #stops .swell { min-block-size: 44px; padding-inline: 12px; display: inline-flex; align-items: center; gap: 10px; border: 1px solid #3e3d3a; color: #a9a7a1; font-size: 14px; background: rgba(0, 0, 0, 0.55); }
+  #stops .swell input { appearance: none; -webkit-appearance: none; inline-size: 120px; block-size: 28px; background: transparent; margin: 0; cursor: pointer; touch-action: none; }
+  #stops .swell input::-webkit-slider-runnable-track { block-size: 1px; background: #5d5b57; }
+  #stops .swell input::-moz-range-track { block-size: 1px; background: #5d5b57; }
+  #stops .swell input::-webkit-slider-thumb { -webkit-appearance: none; inline-size: 12px; block-size: 20px; margin-block-start: -10px; background: var(--neon); border: 0; }
+  #stops .swell input::-moz-range-thumb { inline-size: 12px; block-size: 20px; background: var(--neon); border: 0; border-radius: 0; }
+  @media (max-height: 500px) { #stops { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } #stops::-webkit-scrollbar { display: none; } #stops button, #stops .swell { flex: none; white-space: nowrap; } #stops .swell input { inline-size: 80px; } }
   #keys { -webkit-touch-callout: none; position: relative; display: flex; block-size: clamp(110px, 22vh, 170px); touch-action: none; user-select: none; -webkit-user-select: none; }
   #keys .w { flex: 1; border: 1px solid #5d5b57; border-inline-start-width: 0; background: rgba(12, 12, 14, 0.92); }
   #keys .w:first-child { border-inline-start-width: 1px; }
